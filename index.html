@@ -1,0 +1,158 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>نظام الصيانة والدعم الفني</title>
+<style>
+  body{font-family:'Cairo',Arial;background:#f4f6f9;margin:0;padding:20px}
+ .container{max-width:1100px;margin:auto;background:#fff;padding:20px;border-radius:10px;box-shadow:0 2px 10px #0001}
+  h1{text-align:center;color:#0d47a1}
+  input,select,textarea,button{width:100%;padding:10px;margin:8px 0;border:1px solid #ccc;border-radius:6px;font-size:14px;box-sizing:border-box}
+ .row{display:grid;grid-template-columns:1fr 1fr;gap:15px}
+  table{width:100%;border-collapse:collapse;margin-top:20px}
+  th,td{border:1px solid #ddd;padding:8px;text-align:center;font-size:13px}
+  th{background:#0d47a1;color:#fff}
+ .btn{background:#0d47a1;color:#fff;border:none;cursor:pointer;font-weight:bold}
+ .btn:hover{background:#1565c0}
+ .btn-excel{background:#2e7d32}
+ .btn-pdf{background:#c62828}
+ .status-جديد{background:#fff3cd}
+ .status-تحت_الصيانة{background:#cce5ff}
+ .status-تم_الإصلاح{background:#d4edda}
+ .status-تم_التسليم{background:#e2e3e5}
+  @media print {.no-print{display:none} }
+  @media (max-width:700px){.row{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<div class="container">
+  <h1>نظام متابعة الصيانة - قسم الدعم الفني</h1>
+  <form id="deviceForm">
+    <div class="row">
+      <div><label>رقم الصيانة</label><input id="code" required></div>
+      <div><label>تاريخ الإدخال</label><input type="date" id="dateIn" required></div>
+    </div>
+    <div class="row">
+      <div><label>القسم</label><input id="dept" placeholder="مثال: الجراحة"></div>
+      <div><label>اسم صاحب الجهاز</label><input id="owner"></div>
+    </div>
+    <div class="row">
+      <div><label>نوع الجهاز</label>
+        <select id="type">
+          <option>حاسوب</option><option>لابتوب</option><option>شاشة</option><option>طابعة</option><option>اخرى</option>
+        </select>
+      </div>
+      <div><label>الماركة</label><input id="brand" placeholder="HP, Dell, LG, Samsung"></div>
+    </div>
+    <div class="row">
+      <div><label>المواصفات</label><input id="specs"></div>
+      <div><label>الحالة</label>
+        <select id="status">
+          <option>جديد</option><option>تحت الصيانة</option><option>تم الإصلاح</option><option>تم التسليم</option>
+        </select>
+      </div>
+    </div>
+    <label>الشكوى / العطل</label><textarea id="issue" rows="2"></textarea>
+    <label>الفحص الأولي والملاحظات</label><textarea id="check1" rows="2"></textarea>
+    <label>الإجراء المتخذ / ما تم عمله</label><textarea id="action" rows="2" placeholder="تغيير هارد, تغيير رام, صيانة مذربورد..."></textarea>
+    <label>الفحص النهائي</label><textarea id="check2" rows="2"></textarea>
+    <div class="row">
+      <div><label>تاريخ الإصلاح</label><input type="date" id="dateFix"></div>
+      <div><label>تاريخ التسليم</label><input type="date" id="dateOut"></div>
+    </div>
+    <div class="row">
+      <div><label>هل تحتاج صيانة خارجية؟</label>
+        <select id="external"><option>لا</option><option>نعم</option></select>
+      </div>
+      <div><label>هل تم شراء قطعة؟</label>
+        <select id="bought"><option>لا</option><option>نعم</option></select>
+      </div>
+    <label>التوصيات والملاحظات</label><textarea id="notes" rows="2"></textarea>
+    <div class="no-print">
+      <button type="submit" class="btn">حفظ الجهاز</button>
+      <div class="row">
+        <button type="button" class="btn btn-excel" onclick="exportExcel()">تصدير Excel</button>
+        <button type="button" class="btn btn-pdf" onclick="window.print()">طباعة PDF</button>
+      </div>
+    </div>
+  </form>
+
+  <h2>سجل الأجهزة</h2>
+  <input type="text" id="search" placeholder="ابحث برقم الصيانة او القسم او الاسم" onkeyup="searchTable()">
+  <table id="dataTable">
+    <thead>
+      <tr>
+        <th>رقم الصيانة</th><th>القسم</th><th>الجهاز</th><th>الحالة</th>
+        <th>تاريخ الدخول</th><th>تاريخ التسليم</th><th>الإجراء</th>
+      </tr>
+    </thead>
+    <tbody></tbody>
+  </table>
+</div>
+
+<script>
+let devices = JSON.parse(localStorage.getItem('devices')||'[]');
+const form = document.getElementById('deviceForm');
+
+form.onsubmit = e=>{
+  e.preventDefault();
+  let d = {
+    code: document.getElementById('code').value,
+    dateIn: document.getElementById('dateIn').value,
+    dept: document.getElementById('dept').value,
+    owner: document.getElementById('owner').value,
+    type: document.getElementById('type').value,
+    brand: document.getElementById('brand').value,
+    specs: document.getElementById('specs').value,
+    status: document.getElementById('status').value,
+    issue: document.getElementById('issue').value,
+    check1: document.getElementById('check1').value,
+    action: document.getElementById('action').value,
+    check2: document.getElementById('check2').value,
+    dateFix: document.getElementById('dateFix').value,
+    dateOut: document.getElementById('dateOut').value,
+    external: document.getElementById('external').value,
+    bought: document.getElementById('bought').value,
+    notes: document.getElementById('notes').value
+  };
+  devices.push(d);
+  localStorage.setItem('devices',JSON.stringify(devices));
+  e.target.reset();
+  render();
+}
+
+function render(){
+  let tbody = document.querySelector('#dataTable tbody');
+  tbody.innerHTML = '';
+  devices.forEach(d=>{
+    let statusClass = d.status.replaceAll(' ','_');
+    tbody.innerHTML += `<tr class="status-${statusClass}">
+      <td>${d.code}</td><td>${d.dept}</td><td>${d.type} - ${d.brand}</td>
+      <td>${d.status}</td><td>${d.dateIn}</td><td>${d.dateOut}</td><td>${d.action}</td>
+    </tr>`;
+  })
+}
+render();
+
+function searchTable(){
+  let val = document.getElementById('search').value.toLowerCase();
+  document.querySelectorAll('#dataTable tbody tr').forEach(tr=>{
+    tr.style.display = tr.innerText.toLowerCase().includes(val)?'':'none';
+  })
+}
+
+function exportExcel(){
+  let csv = '\uFEFFرقم الصيانة,القسم,الجهاز,الحالة,تاريخ الدخول,تاريخ التسليم,الإجراء\n';
+  devices.forEach(d=>{
+    csv += `${d.code},${d.dept},${d.type}-${d.brand},${d.status},${d.dateIn},${d.dateOut},"${(d.action||'').replace(/"/g,'""')}"\n`;
+  });
+  let blob = new Blob([csv],{type:'text/csv;charset=utf-8;'});
+  let a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = 'تقرير_الصيانة.csv';
+  a.click();
+}
+</script>
+</body>
+</html>
